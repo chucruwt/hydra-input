@@ -23,6 +23,15 @@ jobs:
           apt-get update
           apt-get install -y libsdl3-dev pkg-config
 
+      # O container Debian Trixie não inclui curl; dtolnay/rust-toolchain
+      # usa curl para baixar o rustup-init. Instalar antes da action.
+      # (Nos runners Windows/macOS o curl já vem pré-instalado, por isso
+      # esta etapa existe apenas no job com container.)
+      - name: Instalar curl (pré-requisito do dtolnay/rust-toolchain)
+        run: |
+          apt-get update
+          apt-get install -y curl
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
