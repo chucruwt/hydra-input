@@ -1,7 +1,8 @@
 //! Orquestração de nível de aplicação.
 //!
-//! Na Fase 0 este módulo contém:
-//! - [`config`]: montagem dos backends disponíveis;
+//! Este módulo contém:
+//! - [`config`]: montagem dos backends (`build_source` seleciona o
+//!   backend de leitura conforme as features);
 //! - [`registry`]: associação explícita entre dispositivos físicos
 //!   (`DeviceId`) e seus pares virtuais (`VirtualHandle`), com a
 //!   política de limpeza pós-desconexão.

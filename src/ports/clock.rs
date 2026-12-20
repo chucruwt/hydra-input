@@ -56,3 +56,36 @@ impl Clock for MockClock {
         Timestamp::from_nanos(self.nanos.load(Ordering::Relaxed))
     }
 }
+
+/// Relógio de sistema: tempo monotônico a partir de `Instant::now()`.
+///
+/// Implementação "de produção" de [`Clock`]: usa o relógio monotônico
+/// do sistema (`std::time::Instant`), que nunca regride. Para testes
+/// determinísticos prefira [`MockClock`].
+#[derive(Debug)]
+pub struct SystemClock {
+    origin: std::time::Instant,
+}
+
+impl Default for SystemClock {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SystemClock {
+    /// Cria um relógio de sistema com origem no instante atual.
+    pub fn new() -> Self {
+        Self {
+            origin: std::time::Instant::now(),
+        }
+    }
+}
+
+impl Clock for SystemClock {
+    fn now(&self) -> Timestamp {
+        let elapsed = self.origin.elapsed();
+        let nanos = u64::try_from(elapsed.as_nanos()).unwrap_or(u64::MAX);
+        Timestamp::from_nanos(i64::try_from(nanos).unwrap_or(i64::MAX))
+    }
+}

@@ -1,21 +1,30 @@
 //! Montagem dos backends.
 //!
-//! Na Fase 0 o único backend funcional é o `null`. Os backends gated
-//! por feature (`sdl`, `linux`) são stubs e serão conectados aqui em
-//! fases posteriores.
+//! Na Fase 1, [`build_source`] seleciona o backend de **leitura** de
+//! acordo com as features ativadas:
+//!
+//! - feature `sdl`: [`SdlSource`](crate::backends::sdl::SdlSource) —
+//!   leitura real via SDL3 (Gamepad API);
+//! - caso contrário: [`NullSource`](crate::backends::null::NullSource) —
+//!   backend no-op (roda sem hardware/SDL).
+//!
+//! O sink (emulação) não é montado aqui: a emulação real chega em fase
+//! posterior (a Fase 1 não emula).
 
-use crate::backends::null::{NullSink, NullSource};
+use crate::core::error::BackendError;
+use crate::ports::source::DeviceSource;
 
-/// Conjunto de backends no-op (o único conjunto funcional na Fase 0).
-#[derive(Debug, Default)]
-pub struct NullBackend {
-    /// Fonte no-op.
-    pub source: NullSource,
-    /// Sink no-op.
-    pub sink: NullSink,
-}
-
-/// Cria o conjunto de backends no-op.
-pub fn null_backend() -> NullBackend {
-    NullBackend::default()
+/// Monta o backend de leitura (`DeviceSource`) conforme as features.
+///
+/// Erra apenas se o backend selecionado não puder ser inicializado (ex.:
+/// o SDL não consegue iniciar). Com o backend `null` nunca erra.
+pub fn build_source() -> Result<Box<dyn DeviceSource<Error = BackendError>>, BackendError> {
+    #[cfg(feature = "sdl")]
+    {
+        Ok(Box::new(crate::backends::sdl::SdlSource::new()?))
+    }
+    #[cfg(not(feature = "sdl"))]
+    {
+        Ok(Box::new(crate::backends::null::NullSource::default()))
+    }
 }

@@ -1,12 +1,13 @@
 //! Interface de linha de comando.
 //!
-//! Na Fase 0 os comandos usam apenas o backend no-op: o objetivo é
-//! provar que o projeto roda sem hardware. A detecção e o monitoramento
-//! reais chegam na Fase 1.
+//! Os comandos são genéricos sobre o trait [`DeviceSource`]: funcionam
+//! com o backend SDL (leitura real, feature `sdl`) ou o no-op, sem
+//! conhecer a implementação. `monitor` aceita `--duration` para um
+//! tempo limitado e `--once` para uma única drenagem.
 
 use clap::{Parser, Subcommand};
 
-use crate::app::config::null_backend;
+use crate::app::config::build_source;
 
 mod commands;
 
@@ -14,7 +15,7 @@ mod commands;
 #[command(
     name = "hydra-input",
     version,
-    about = "Gerenciamento de controles para jogos (Fase 0: fundação)"
+    about = "Gerenciamento de controles para jogos (Fase 1: leitura via SDL)"
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -24,19 +25,35 @@ pub struct Cli {
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Lista os dispositivos detectados no momento.
+    ///
+    /// Joysticks sem mapeamento de gamepad aparecem com sua classe
+    /// indicada — não são descartados.
     List,
-    /// Imprime os eventos pendentes uma vez (monitoramento contínuo
-    /// chega na Fase 1).
-    Monitor,
+    /// Drena e imprime os eventos dos dispositivos.
+    Monitor {
+        /// Dura (em segundos) do monitoramento; sem isto, monitora
+        /// continuamente (até Ctrl-C).
+        #[arg(long, value_name = "SEGS")]
+        duration: Option<u64>,
+        /// Drena uma única vez e sai.
+        #[arg(long)]
+        once: bool,
+    },
 }
 
 /// Ponto de entrada usado pelo binário.
 pub fn run() {
     let cli = Cli::parse();
-    let mut backend = null_backend();
+    let mut source = match build_source() {
+        Ok(source) => source,
+        Err(err) => {
+            eprintln!("erro ao inicializar o backend: {err}");
+            std::process::exit(1);
+        }
+    };
     let code = match cli.command {
-        Command::List => commands::list(&backend.source),
-        Command::Monitor => commands::monitor(&mut backend.source),
+        Command::List => commands::list(&mut source),
+        Command::Monitor { duration, once } => commands::monitor(&mut source, duration, once),
     };
     std::process::exit(code);
 }

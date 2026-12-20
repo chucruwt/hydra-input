@@ -1,7 +1,9 @@
 //! Hydra Input — gerenciamento de controles para jogos.
 //!
-//! Fase 0 (fundação): tipos do núcleo, contratos independentes de
-//! plataforma (ports), backend no-op e CLI de inspeção.
+//! Fase 1 (leitura via SDL3): tipos do núcleo, contratos independentes
+//! de plataforma (ports), backend de leitura real via SDL3 (feature
+//! `sdl`), backend no-op e CLI de inspeção. Emulação real, remapeamento
+//! e redução de eventos chegam em fases posteriores.
 //!
 //! Organização dos módulos:
 //! - [`core`]: tipos puros, sem I/O e sem dependência de plataforma.

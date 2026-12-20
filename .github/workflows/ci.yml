@@ -28,7 +28,7 @@ jobs:
       - name: Instalar dependências de sistema
         run: |
           apt-get update
-          apt-get install -y build-essential libsdl3-dev pkg-config curl
+          apt-get install -y build-essential libsdl3-dev pkg-config curl bash
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -45,11 +45,36 @@ jobs:
       - name: Clippy (todas as features de plataforma)
         run: cargo clippy --all-targets --features sdl,linux -- -D warnings
 
+      - name: Clippy (testes SDL)
+        run: cargo clippy --all-targets --features sdl-tests -- -D warnings
+
       - name: Testes
         run: cargo test
 
       - name: Testes (com stubs SDL/Linux compilados)
         run: cargo test --features sdl,linux
+
+      # Testes com o joystick virtual do SDL (ressalva B): o teste se
+      # autorrelata com marcadores "SDL-TEST:". No CI o SDL é garantido
+      # (libsdl3-dev instalado acima), logo exige-se execução real
+      # ("SDL-TEST: RUN"); um skip ("SDL-TEST: SKIPPED") ou a ausência
+      # do autorrelato falham o CI — sem skip silencioso.
+      - name: Testes SDL (joystick virtual; exige execução real)
+        shell: bash
+        run: |
+          set +e
+          out=$(cargo test --features sdl-tests -- --nocapture 2>&1)
+          status=$?
+          set -e
+          echo "$out"
+          if [ "$status" -ne 0 ]; then
+            echo "::error::testes SDL falharam"
+            exit 1
+          fi
+          if ! echo "$out" | grep -q "SDL-TEST: RUN"; then
+            echo "::error::testes SDL não executaram de verdade (skip silencioso ou marker ausente)"
+            exit 1
+          fi
 
       - name: Build mínimo (default)
         run: cargo build

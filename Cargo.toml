@@ -12,14 +12,19 @@ categories = ["game-engines", "input"]
 # automaticamente. Cada backend é habilitado explicitamente.
 [features]
 default = []
-# Leitura via SDL3 + joystick virtual do SDL (testes internos).
+# Leitura via SDL3 (Gamepad API) — ver src/backends/sdl.
 sdl = ["dep:sdl3"]
+# Testes de integração com o joystick virtual do SDL (Fase 1).
+# Habilita a feature "test-mode" do crate sdl3, que permite inicializar
+# o SDL fora da main thread (o libtest executa testes em threads
+# próprias). Sem isto, Sdl::new panifica em threads de teste.
+sdl-tests = ["sdl", "sdl3/test-mode"]
 # Backends Linux (evdev para leitura; uinput para emulação).
 # Somente válido em Linux — ver build.rs para a mensagem explícita
 # quando ativada fora do Linux.
 linux = ["dep:evdev", "dep:input-linux"]
 # Habilita testes de integração que tocam hardware/dispositivos reais
-# (ex.: /dev/uinput). Reservado; nada é ativado na Fase 0.
+# (ex.: /dev/uinput). Reservado; nada é ativado na Fase 1.
 integration = []
 
 [dependencies]
@@ -42,9 +47,10 @@ input-linux = { version = "0.7", optional = true }
 # dependência normal quando a store de perfis for implementada (Fase 5).
 toml = "0.8"
 
-# As dependências dos backends `sdl` e `linux` são intencionalmente
-# não-utilizadas na Fase 0 (os módulos são stubs). O aviso de Cargo
-# é suprimido até que os backends reais as consumam (Fases 1 e 4);
-# reverter este allow nesse ponto.
+# A dependência `sdl3` é consumida desde a Fase 1 (backend SDL). As
+# dependências `evdev`/`input-linux` continuam não-utilizadas até o
+# backend Linux real (Fase 4 — leitura evdev + emulação uinput); o
+# aviso de Cargo é suprimido nesse intervalo. Reverter este allow na
+# Fase 4.
 [lints.cargo]
 unused_dependencies = "allow"

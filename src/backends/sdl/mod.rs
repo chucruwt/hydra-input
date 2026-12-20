@@ -1,46 +1,29 @@
-//! Backend SDL — stub (Fase 0).
+//! Backend SDL — leitura de controles via SDL3 (Fase 1).
 //!
-//! A leitura real e o joystick virtual do SDL (para testes internos)
-//! chegam em fases posteriores. Na Fase 0 este módulo serve apenas
-//! para provar que a feature `sdl` e a dependência `sdl3` estão
-//! corretamente isoladas e linkam.
+//! [`SdlSource`] implementa a leitura real através da **Gamepad API** do
+//! SDL3 (detecção, identificação, botões, eixos, gatilhos e ciclo de
+//! vida) — ver [`source`](self::source) e o ADR 0005. O joystick virtual
+//! do SDL ([`SdlVirtualSink`] abaixo) continua stub: a emulação real
+//! chega em fase posterior, e o joystick virtual do SDL é usado apenas
+//! nos **testes** (via o crate `sdl3` diretamente, ver
+//! `tests/sdl_virtual_joystick.rs`).
 
-use crate::core::device::{DeviceId, DeviceInfo};
 use crate::core::error::BackendError;
-use crate::core::event::InputEvent;
 use crate::core::state::DeviceState;
 use crate::ports::sink::{VirtualDeviceSink, VirtualDeviceSpec, VirtualHandle};
-use crate::ports::source::DeviceSource;
+
+mod error;
+mod mapping;
+mod registry;
+mod source;
+
+pub use source::SdlSource;
 
 fn not_implemented(what: &str) -> BackendError {
-    BackendError::Sdl(format!("{what} chega em fase posterior (stub da Fase 0)"))
+    BackendError::Sdl(format!("{what} chega em fase posterior (stub da Fase 1)"))
 }
 
-/// Fonte de leitura via SDL — não implementada na Fase 0.
-#[derive(Debug, Default)]
-pub struct SdlSource;
-
-impl DeviceSource for SdlSource {
-    type Error = BackendError;
-
-    fn enumerate(&self) -> Result<Vec<DeviceInfo>, Self::Error> {
-        Err(not_implemented("leitura via SDL"))
-    }
-
-    fn open(&mut self, _ids: &[DeviceId]) -> Result<(), Self::Error> {
-        Err(not_implemented("leitura via SDL"))
-    }
-
-    fn poll_events(&mut self) -> Result<Vec<InputEvent>, Self::Error> {
-        Err(not_implemented("leitura via SDL"))
-    }
-
-    fn close(&mut self, _id: DeviceId) -> Result<(), Self::Error> {
-        Err(not_implemented("leitura via SDL"))
-    }
-}
-
-/// Joystick virtual do SDL — testes internos; não implementado na Fase 0.
+/// Joystick virtual do SDL — testes internos; não implementado na Fase 1.
 #[derive(Debug, Default)]
 pub struct SdlVirtualSink;
 

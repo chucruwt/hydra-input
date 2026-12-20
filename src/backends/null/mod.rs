@@ -30,7 +30,7 @@ impl NullSource {
 impl DeviceSource for NullSource {
     type Error = BackendError;
 
-    fn enumerate(&self) -> Result<Vec<DeviceInfo>, Self::Error> {
+    fn enumerate(&mut self) -> Result<Vec<DeviceInfo>, Self::Error> {
         Ok(Vec::new())
     }
 

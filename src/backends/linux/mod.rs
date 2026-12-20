@@ -23,7 +23,7 @@ pub struct LinuxSource;
 impl DeviceSource for LinuxSource {
     type Error = BackendError;
 
-    fn enumerate(&self) -> Result<Vec<DeviceInfo>, Self::Error> {
+    fn enumerate(&mut self) -> Result<Vec<DeviceInfo>, Self::Error> {
         Err(not_implemented("leitura de baixo nível"))
     }
 
