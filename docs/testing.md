@@ -14,7 +14,13 @@ físico algum:
    feature `sdl-tests` (= `sdl` + `sdl3/test-mode`).
 4. **Stubs gateados.** O backend `linux` continua stub (compila com a
    feature `linux`, não é exercitado em runtime — real na Fase 4).
-5. **Futuro (Fases 2+).** Testes de integração com loopback
+5. **Estado dos controles (Fase 2).** `tests/device_state.rs` valida o
+   redutor (`DeviceState::apply`) e o roteador (`app::states::DeviceStates`)
+   com eventos sintéticos e determinísticos: sequências, idempotência,
+   múltiplos dispositivos, reconexão, desconexão, validação de valores e
+   atomicidade (evento inválido e `Snapshot` inválido preservam o estado
+   anterior). Sem hardware e sem backend.
+6. **Futuro (Fases 3+).** Testes de integração com loopback
    uinput↔evdev e `evemu`/`evtest`, gated pela feature `integration`
    (marcados para rodar sob demanda).
 
@@ -51,11 +57,14 @@ falham o CI normalmente.
 - O `EventPump` do SDL é um singleton: o teste de integração SDL é uma
   única função de teste (cenários em sequência), evitando competição
   entre testes em paralelo.
+- O estado dos controles usa `BTreeSet`/`BTreeMap`: a mesma sequência
+  de eventos produz sempre o mesmo estado e os mesmos diffs
+  (`tests/device_state.rs`).
 
 ## O que NÃO é testado ainda (por decisão de escopo)
 
 - Leitura bruta de joysticks sem mapeamento de gamepad (Fase 1 só
   lista esses dispositivos — ADR 0005).
 - Emulação real via uinput (fase posterior).
-- Redução de eventos e remapeamento (Fases 2–3).
+- Remapeamento (Fase 3).
 - Comportamento em Windows (decisão em aberto — ADR 0003).

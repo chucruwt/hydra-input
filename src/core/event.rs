@@ -119,6 +119,24 @@ pub enum InputEvent {
     },
 }
 
+impl InputEvent {
+    /// Dispositivo de origem do evento.
+    ///
+    /// Todas as variantes carregam o `device`; este acessor evita
+    /// repetir o `match` em quem roteia eventos (redutor de estado).
+    pub fn device(&self) -> DeviceId {
+        match self {
+            Self::Button { device, .. }
+            | Self::Axis { device, .. }
+            | Self::Trigger { device, .. }
+            | Self::Connected { device, .. }
+            | Self::Disconnected { device, .. }
+            | Self::Lost { device, .. }
+            | Self::Snapshot { device, .. } => *device,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

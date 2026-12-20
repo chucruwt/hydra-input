@@ -3,11 +3,13 @@
 Gerenciamento de controles para jogos, inspirado no Steam Input, com
 integração futura ao Hydra Launcher.
 
-**Status: Fase 1 (leitura via SDL3).** Este repositório contém tipos do
-núcleo, contratos (ports), o backend de **leitura real** via SDL3
-(Gamepad API — detecção, identificação, botões, eixos, gatilhos e
-ciclo de vida) e uma CLI de inspeção. Emulação real, remapeamento e
-redução de eventos chegam em fases posteriores.
+**Status: Fase 2 (estado e redução de eventos).** Este repositório contém
+tipos do núcleo, contratos (ports), o backend de **leitura real** via
+SDL3 (Gamepad API — detecção, identificação, botões, eixos, gatilhos e
+ciclo de vida), o **redutor de estado** (`DeviceState` → `StateDiff`,
+sem dependência de plataforma) e uma CLI de inspeção. Emulação real,
+remapeamento e integração com o Hydra Launcher chegam em fases
+posteriores.
 
 ## Build
 
@@ -51,6 +53,7 @@ cargo run --features sdl -- list              # lista dispositivos detectados
 cargo run --features sdl -- monitor           # monitora continuamente (Ctrl-C para sair)
 cargo run --features sdl -- monitor --once    # drena os eventos pendentes uma vez
 cargo run --features sdl -- monitor --duration 10   # monitora por 10 segundos
+cargo run --features sdl -- monitor --state   # imprime transições de estado (redutor do núcleo)
 ```
 
 Sem a feature `sdl`, a CLI usa o backend no-op (roda sem hardware/SDL).
@@ -63,13 +66,16 @@ Sem a feature `sdl`, a CLI usa o backend no-op (roda sem hardware/SDL).
 - `src/backends/` — adaptadores: `null` (no-op), `sdl` (**leitura real
   via SDL3**, gated por feature), `linux` (stub, gated por
   feature/plataforma).
-- `src/app/` — montagem de backends (`build_source`) e associação
-  `DeviceId` ↔ `VirtualHandle` com política de limpeza pós-desconexão.
+- `src/app/` — montagem de backends (`build_source`), associação
+  `DeviceId` ↔ `VirtualHandle` com política de limpeza pós-desconexão e
+  mapa `DeviceId` → `DeviceState` com roteamento de eventos (`states`).
 - `src/cli/` — comandos `list` e `monitor` (genéricos sobre
   `DeviceSource`).
 
-Detalhes em [`docs/architecture.md`](docs/architecture.md) e no ADR
-[`docs/decisions/0005-sdl-reading-scope-and-contract.md`](docs/decisions/0005-sdl-reading-scope-and-contract.md).
+Detalhes em [`docs/architecture.md`](docs/architecture.md) e nos ADRs
+[`0005`](docs/decisions/0005-sdl-reading-scope-and-contract.md) (leitura
+SDL) e [`0006`](docs/decisions/0006-device-state-and-diff.md) (estado e
+diff).
 
 ## Licença
 

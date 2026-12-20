@@ -15,7 +15,7 @@ mod commands;
 #[command(
     name = "hydra-input",
     version,
-    about = "Gerenciamento de controles para jogos (Fase 1: leitura via SDL)"
+    about = "Gerenciamento de controles para jogos (Fase 2: estado e redução de eventos)"
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -38,6 +38,10 @@ pub enum Command {
         /// Drena uma única vez e sai.
         #[arg(long)]
         once: bool,
+        /// Imprime as transições de estado (redutor do núcleo) em vez
+        /// dos eventos crus.
+        #[arg(long)]
+        state: bool,
     },
 }
 
@@ -53,7 +57,11 @@ pub fn run() {
     };
     let code = match cli.command {
         Command::List => commands::list(&mut source),
-        Command::Monitor { duration, once } => commands::monitor(&mut source, duration, once),
+        Command::Monitor {
+            duration,
+            once,
+            state,
+        } => commands::monitor(&mut source, duration, once, state),
     };
     std::process::exit(code);
 }

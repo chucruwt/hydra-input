@@ -39,7 +39,8 @@ fn null_sink_yields_distinct_handles() {
     let b = sink.create(VirtualDeviceSpec::gamepad("B")).unwrap();
     assert_ne!(a, b);
 
-    sink.apply(a, &DeviceState::neutral()).unwrap();
+    sink.apply(a, &DeviceState::neutral(DeviceId::new(0)))
+        .unwrap();
     sink.destroy(b).unwrap();
 }
 

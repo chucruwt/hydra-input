@@ -10,23 +10,25 @@ um backend.
 ```
 fonte física (SDL3 na Fase 1; evdev em fase posterior)
    └─> InputEvent (com DeviceId e Timestamp)
-        └─> [núcleo] estado por dispositivo + (futuro) remapeamento
-             └─> VirtualDeviceSink.apply  (futuro: uinput no Linux)
+         └─> [núcleo] DeviceState::apply (redutor) → StateDiff
+              └─> [app] mapa DeviceId → DeviceState (roteamento/limpeza)
+                   └─> VirtualDeviceSink.apply  (futuro: uinput no Linux)
 ```
 
 Na Fase 1 a cadeia de **leitura** está preenchida via SDL3 (Gamepad
-API); a de **emulação** (sink real) chega em fase posterior.
+API); na Fase 2, o **redutor de estado** (`DeviceState` + `StateDiff`);
+a de **emulação** (sink real) chega em fase posterior.
 
 ## Módulos
 
 | Módulo | Responsabilidade | `unsafe` |
 |---|---|---|
-| `src/core/` | Tipos puros: `DeviceId`, `DeviceInfo`, `DeviceKind`, `InputEvent`, `Timestamp`, `DeviceState`, `Mapping`, `ConfigProfile`, erros | proibido (`forbid`) |
+| `src/core/` | Tipos puros: `DeviceId`, `DeviceInfo`, `DeviceKind`, `InputEvent`, `Timestamp`, `DeviceState` (redutor), `StateDiff`, `Lifecycle`, `Mapping`, `ConfigProfile`, erros | proibido (`forbid`) |
 | `src/ports/` | Contratos: `DeviceSource`, `VirtualDeviceSink`, `Clock`, `ProfileStore`; tipos `VirtualDeviceSpec`, `VirtualHandle` | proibido (`forbid`) |
 | `src/backends/null/` | Backend no-op (testes, CLI sem hardware) | permitido |
 | `src/backends/sdl/` | **Leitura real via SDL3** (Fase 1): `SdlSource` + mapping + registry; gated por feature `sdl` | permitido |
 | `src/backends/linux/` | Stub gated por feature `linux` + target Linux (real na Fase 4) | permitido |
-| `src/app/` | Montagem de backends (`build_source`); associação `DeviceId` ↔ `VirtualHandle` | permitido |
+| `src/app/` | Montagem de backends (`build_source`); associação `DeviceId` ↔ `VirtualHandle`; mapa `DeviceId` → `DeviceState` com roteamento de eventos (`states`) | permitido |
 | `src/cli/` | Comandos `list`/`monitor` (genéricos sobre `DeviceSource`) | permitido |
 
 `#![forbid(unsafe_code)]` vale para `core/` e `ports/` (atributo interno
@@ -69,8 +71,11 @@ Semântica completa em
 - Todo `InputEvent` carrega o `DeviceId` de origem.
 - Eventos de ciclo de vida: `Connected`, `Disconnected` (esperada),
   `Lost` (inesperada), `Snapshot` (ressincronização).
-- O estado é rastreado **por dispositivo** (`DeviceState` individual);
-  não existe estado global achatado.
+- O estado é rastreado **por dispositivo** (`DeviceState` individual,
+  com `DeviceId` explícito); não existe estado global achatado. O mapa
+  `DeviceId` → `DeviceState` vive em `app::states::DeviceStates`
+  (camada de aplicação); o núcleo contém apenas o redutor puro
+  (`DeviceState::apply`).
 - `DeviceId` é identidade **de sessão**: novo ID após reconexão (ADR
   0005).
 - `app::registry::VirtualBindings` mantém a associação 1:1 entre
@@ -79,7 +84,23 @@ Semântica completa em
   associação é removida e o par virtual é destruído
   (`DisconnectCleanup::DestroyVirtual`) — afetando **somente** aquele
   dispositivo; os demais não são tocados. Estado volta a
-  `DeviceState::neutral()` como ponto de reset.
+  `DeviceState::neutral(device)` como ponto de reset.
+
+## Estado e redução de eventos (Fase 2)
+
+Semântica completa em
+`docs/decisions/0006-device-state-and-diff.md`:
+
+- `DeviceState::apply` reduz um `InputEvent` em `StateDiff` apenas com
+  transições reais (evento redundante ⇒ diff vazio).
+- Rejeições explícitas (nunca silenciosas): `DeviceMismatch`,
+  `InvalidAxisValue`, `InvalidTriggerValue` — eixos em `[-1.0, 1.0]`,
+  gatilhos em `[0.0, 1.0]`, sem clamp.
+- Atomicidade: evento inválido não altera o estado; `Snapshot` valida
+  tudo antes de substituir e preserva o anterior se inválido.
+- Desconexão limpa completamente o estado e reporta liberações;
+  `app::states::DeviceStates` remove a entrada após o reset.
+- Comparação de `f32` exata (sem epsilon); `-0.0` ≡ `0.0`.
 
 ## Quando separar em crates
 
