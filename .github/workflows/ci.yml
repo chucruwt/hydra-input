@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Verificações principais no Linux (plataforma prioritária).
+  check:
+    runs-on: ubuntu-latest
+    # Container Debian 13: casa com o ambiente de desenvolvimento e
+    # oferece libsdl3-dev via apt.
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar dependências de sistema
+        run: |
+          apt-get update
+          apt-get install -y libsdl3-dev pkg-config
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Formatação
+        run: cargo fmt --check
+
+      - name: Clippy (build mínimo)
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Clippy (todas as features de plataforma)
+        run: cargo clippy --all-targets --features sdl,linux -- -D warnings
+
+      - name: Testes
+        run: cargo test
+
+      - name: Testes (com stubs SDL/Linux compilados)
+        run: cargo test --features sdl,linux
+
+      - name: Build mínimo (default)
+        run: cargo build
+
+      - name: Build sem features default
+        run: cargo build --no-default-features
+
+      - name: Build com feature sdl
+        run: cargo build --features sdl
+
+      - name: Build com feature linux
+        run: cargo build --features linux
+
+      - name: Núcleo e ports não referenciam crates de backend
+        run: |
+          if grep -rnE '\b(sdl3|evdev|input[-_]linux)\b' src/core src/ports; then
+            echo "::error::src/core e src/ports não devem referenciar crates de backend"
+            exit 1
+          fi
+
+  # plataformas não-Linux: build mínimo + erro explícito da feature linux
+  non-linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build mínimo
+        run: cargo build
+
+      - name: "--features linux deve falhar com mensagem explícita"
+        shell: bash
+        run: |
+          set +e
+          out=$(cargo build --features linux 2>&1)
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "::error::esperava falha de --features linux fora do Linux"
+            exit 1
+          fi
+          echo "$out"
+          echo "$out" | grep -qi "linux" || {
+            echo "::error::mensagem de erro não menciona linux"
+            exit 1
+          }

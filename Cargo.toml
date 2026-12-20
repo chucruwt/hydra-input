@@ -1,0 +1,50 @@
+[package]
+name = "hydra-input"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Gerenciamento de controles para jogos (Fase 0: fundação). Inspirado no Steam Input."
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+categories = ["game-engines", "input"]
+
+# Build mínimo por padrão: nenhuma feature de plataforma ativada
+# automaticamente. Cada backend é habilitado explicitamente.
+[features]
+default = []
+# Leitura via SDL3 + joystick virtual do SDL (testes internos).
+sdl = ["dep:sdl3"]
+# Backends Linux (evdev para leitura; uinput para emulação).
+# Somente válido em Linux — ver build.rs para a mensagem explícita
+# quando ativada fora do Linux.
+linux = ["dep:evdev", "dep:input-linux"]
+# Habilita testes de integração que tocam hardware/dispositivos reais
+# (ex.: /dev/uinput). Reservado; nada é ativado na Fase 0.
+integration = []
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+tracing = "0.1"
+clap = { version = "4", features = ["derive"] }
+# Backend SDL: opcional, habilitado pela feature "sdl".
+sdl3 = { version = "0.23", optional = true }
+
+# Dependências Linux: opcional E restrita ao target Linux.
+# Em outras plataformas, a feature "linux" não ativa nada; o build.rs
+# emite um erro explícito nesse caso.
+[target.'cfg(target_os = "linux")'.dependencies]
+evdev = { version = "0.13", optional = true }
+input-linux = { version = "0.7", optional = true }
+
+[dev-dependencies]
+# Formato TOML dos perfis: usado nos testes da Fase 0. Promovido a
+# dependência normal quando a store de perfis for implementada (Fase 5).
+toml = "0.8"
+
+# As dependências dos backends `sdl` e `linux` são intencionalmente
+# não-utilizadas na Fase 0 (os módulos são stubs). O aviso de Cargo
+# é suprimido até que os backends reais as consumam (Fases 1 e 4);
+# reverter este allow nesse ponto.
+[lints.cargo]
+unused_dependencies = "allow"

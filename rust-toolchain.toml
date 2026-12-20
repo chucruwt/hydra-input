@@ -1,0 +1,5 @@
+[toolchain]
+# Toolchain fixa para reprodutibilidade entre desenvolvedores e CI.
+# Atualizar intencionalmente, em commit próprio.
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
