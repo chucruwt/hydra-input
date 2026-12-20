@@ -18,19 +18,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # O container Debian Trixie é mínimo e não traz: toolchain C (o
+      # linker `cc`, exigido para linkar binários Rust), curl (usada
+      # pelo dtolnay/rust-toolchain para baixar o rustup-init) nem as
+      # libs/pacotes abaixo. Tudo em uma única chamada apt (um único
+      # apt-get update).
+      # (Nos runners Windows/macOS essas ferramentas já existem; por
+      # isso esta etapa existe apenas no job com container.)
       - name: Instalar dependências de sistema
         run: |
           apt-get update
-          apt-get install -y libsdl3-dev pkg-config
-
-      # O container Debian Trixie não inclui curl; dtolnay/rust-toolchain
-      # usa curl para baixar o rustup-init. Instalar antes da action.
-      # (Nos runners Windows/macOS o curl já vem pré-instalado, por isso
-      # esta etapa existe apenas no job com container.)
-      - name: Instalar curl (pré-requisito do dtolnay/rust-toolchain)
-        run: |
-          apt-get update
-          apt-get install -y curl
+          apt-get install -y build-essential libsdl3-dev pkg-config curl
 
       - uses: dtolnay/rust-toolchain@stable
         with:
