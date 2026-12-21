@@ -23,7 +23,7 @@ a de **emulação** (sink real) chega em fase posterior.
 
 | Módulo | Responsabilidade | `unsafe` |
 |---|---|---|
-| `src/core/` | Tipos puros: `DeviceId`, `DeviceInfo`, `DeviceKind`, `InputEvent`, `Timestamp`, `DeviceState` (redutor), `StateDiff`, `Lifecycle`, `Mapping`, `ConfigProfile`, erros | proibido (`forbid`) |
+| `src/core/` | Tipos puros: `DeviceId`, `DeviceInfo`, `DeviceKind`, `InputEvent`, `Timestamp`, `DeviceState` (redutor), `StateDiff`, `Lifecycle`, controles lógicos (`LogicalButton`/`LogicalAxis`/`LogicalTrigger`, `ControlLayout`, `translate`), `Mapping`, `ConfigProfile`, erros | proibido (`forbid`) |
 | `src/ports/` | Contratos: `DeviceSource`, `VirtualDeviceSink`, `Clock`, `ProfileStore`; tipos `VirtualDeviceSpec`, `VirtualHandle` | proibido (`forbid`) |
 | `src/backends/null/` | Backend no-op (testes, CLI sem hardware) | permitido |
 | `src/backends/sdl/` | **Leitura real via SDL3** (Fase 1): `SdlSource` + mapping + registry; gated por feature `sdl` | permitido |
@@ -101,6 +101,28 @@ Semântica completa em
 - Desconexão limpa completamente o estado e reporta liberações;
   `app::states::DeviceStates` remove a entrada após o reset.
 - Comparação de `f32` exata (sem epsilon); `-0.0` ≡ `0.0`.
+
+## Controles lógicos (Fase 3)
+
+Semântica completa em
+`docs/decisions/0007-control-mapping-foundation.md`:
+
+- Vocabulário lógico no núcleo (`LogicalButton`/`LogicalAxis`/
+  `LogicalTrigger`), separado dos índices físicos opacos; índices
+  lógicos estáveis e únicos (`index()`), enums `#[non_exhaustive]`.
+- Nenhuma suposição universal de layout: `GamepadBindings<'a>` /
+  `ControlLayout::from_bindings` recebem os identificadores físicos
+  explicitamente (cada dispositivo pode ter layout próprio).
+- Inversão só em bindings analógicos (`AnalogBinding` +
+  `AxisTransform::Normal/Inverted`); botão não tem transform
+  (garantia de tipo).
+- Bindings duplicados → `CoreError::DuplicateBinding`; fonte
+  incompatível com a categoria → `CoreError::InvalidBindingSource`
+  (rejeição explícita, nunca sobrescrita silenciosa).
+- `translate` é função pura evento → `ControlChange` (sem segundo
+  redutor); `DeviceState` da Fase 2 inalterado.
+- Adaptador SDL: `sdl_gamepad_layout()` aditivo; conversões de runtime
+  existentes intactas, correspondência fixada por teste.
 
 ## Quando separar em crates
 

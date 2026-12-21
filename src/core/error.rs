@@ -48,6 +48,25 @@ pub enum CoreError {
         /// Valor recebido.
         value: f32,
     },
+
+    /// Binding duplicado em um layout de controles: o mesmo controle
+    /// lógico (ou a mesma fonte física na mesma categoria) foi
+    /// associado duas vezes. Rejeição explícita — nunca sobrescrita
+    /// silenciosa (Fase 3, ADR 0007).
+    #[error("binding duplicado: {detail}")]
+    DuplicateBinding {
+        /// Descrição da duplicação.
+        detail: String,
+    },
+
+    /// Binding com fonte física incompatível com a categoria do
+    /// controle (ex.: fonte `Trigger` num binding de eixo lógico).
+    /// Rejeição explícita (Fase 3, ADR 0007).
+    #[error("fonte incompatível com a categoria do controle: {detail}")]
+    InvalidBindingSource {
+        /// Descrição da incompatibilidade.
+        detail: String,
+    },
 }
 
 /// Erros reportados pelos backends.

@@ -15,7 +15,7 @@ mod commands;
 #[command(
     name = "hydra-input",
     version,
-    about = "Gerenciamento de controles para jogos (Fase 2: estado e redução de eventos)"
+    about = "Gerenciamento de controles para jogos (Fase 3: abstração de controles)"
 )]
 pub struct Cli {
     #[command(subcommand)]

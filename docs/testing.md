@@ -20,7 +20,14 @@ físico algum:
    múltiplos dispositivos, reconexão, desconexão, validação de valores e
    atomicidade (evento inválido e `Snapshot` inválido preservam o estado
    anterior). Sem hardware e sem backend.
-6. **Futuro (Fases 3+).** Testes de integração com loopback
+6. **Controles lógicos (Fase 3).** `tests/control_layout.rs` valida a
+   abstração de controles (índices estáveis/únicos, construção de
+   layouts, rejeição de bindings duplicados e de fontes incompatíveis,
+   determinismo e `translate` com transformações) — somente núcleo, sem
+   hardware. A correspondência entre o layout canônico SDL e as
+   conversões existentes é fixada por teste em `backends/sdl/mapping.rs`
+   (feature `sdl`), sem alterar o runtime do backend.
+7. **Futuro (Fases 4+).** Testes de integração com loopback
    uinput↔evdev e `evemu`/`evtest`, gated pela feature `integration`
    (marcados para rodar sob demanda).
 
@@ -66,5 +73,7 @@ falham o CI normalmente.
 - Leitura bruta de joysticks sem mapeamento de gamepad (Fase 1 só
   lista esses dispositivos — ADR 0005).
 - Emulação real via uinput (fase posterior).
-- Remapeamento (Fase 3).
+- Remapeamento completo, deadzones e curvas de resposta (fase posterior
+  — a Fase 3 entrega apenas a abstração e a tradução de controles, ADR
+  0007).
 - Comportamento em Windows (decisão em aberto — ADR 0003).

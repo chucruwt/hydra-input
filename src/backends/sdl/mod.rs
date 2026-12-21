@@ -17,6 +17,7 @@ mod mapping;
 mod registry;
 mod source;
 
+pub use mapping::sdl_gamepad_layout;
 pub use source::SdlSource;
 
 fn not_implemented(what: &str) -> BackendError {

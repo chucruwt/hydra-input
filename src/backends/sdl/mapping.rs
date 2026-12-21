@@ -16,6 +16,10 @@
 
 use sdl3::gamepad::{Axis, Button};
 
+use crate::core::control::{
+    ControlLayout, GamepadBindings, LogicalAxis, LogicalButton, LogicalTrigger,
+};
+use crate::core::error::CoreError;
 use crate::core::input::{AxisId, ButtonId, TriggerId};
 
 /// Resultado da conversão de um movimento de eixo SDL.
@@ -90,6 +94,71 @@ pub const fn normalize_trigger(raw: i16) -> f32 {
     }
 }
 
+/// Tabela de botões do layout canônico do backend SDL: cada botão
+/// lógico do núcleo recebe o índice físico produzido por
+/// [`button_id`](button_id) (reuso direto da conversão existente).
+static SDL_BUTTON_BINDINGS: [(LogicalButton, ButtonId); 21] = [
+    (LogicalButton::South, button_id(Button::South)),
+    (LogicalButton::East, button_id(Button::East)),
+    (LogicalButton::West, button_id(Button::West)),
+    (LogicalButton::North, button_id(Button::North)),
+    (LogicalButton::Back, button_id(Button::Back)),
+    (LogicalButton::Guide, button_id(Button::Guide)),
+    (LogicalButton::Start, button_id(Button::Start)),
+    (LogicalButton::LeftStick, button_id(Button::LeftStick)),
+    (LogicalButton::RightStick, button_id(Button::RightStick)),
+    (LogicalButton::LeftShoulder, button_id(Button::LeftShoulder)),
+    (
+        LogicalButton::RightShoulder,
+        button_id(Button::RightShoulder),
+    ),
+    (LogicalButton::DpadUp, button_id(Button::DPadUp)),
+    (LogicalButton::DpadDown, button_id(Button::DPadDown)),
+    (LogicalButton::DpadLeft, button_id(Button::DPadLeft)),
+    (LogicalButton::DpadRight, button_id(Button::DPadRight)),
+    (LogicalButton::Misc1, button_id(Button::Misc1)),
+    (LogicalButton::Misc2, button_id(Button::Misc2)),
+    (LogicalButton::Misc3, button_id(Button::Misc3)),
+    (LogicalButton::Misc4, button_id(Button::Misc4)),
+    (LogicalButton::Misc5, button_id(Button::Misc5)),
+    (LogicalButton::Misc6, button_id(Button::Misc6)),
+];
+
+/// Tabela de eixos (sticks) do layout canônico: os índices coincidem
+/// com os produzidos por [`axis_conversion`](axis_conversion) para os
+/// sticks (a correspondência é fixada por teste — ver
+/// `sdl_layout_matches_existing_conversions`).
+static SDL_AXIS_BINDINGS: [(LogicalAxis, AxisId); 4] = [
+    (LogicalAxis::LeftStickX, AxisId(0)),
+    (LogicalAxis::LeftStickY, AxisId(1)),
+    (LogicalAxis::RightStickX, AxisId(2)),
+    (LogicalAxis::RightStickY, AxisId(3)),
+];
+
+/// Tabela de gatilhos do layout canônico: os índices coincidem com os
+/// produzidos por [`axis_conversion`](axis_conversion) para
+/// `TriggerLeft`/`TriggerRight` (correspondência fixada por teste).
+static SDL_TRIGGER_BINDINGS: [(LogicalTrigger, TriggerId); 2] = [
+    (LogicalTrigger::Left, TriggerId(0)),
+    (LogicalTrigger::Right, TriggerId(1)),
+];
+
+/// Layout canônico do gamepad SDL, expresso em controles lógicos do
+/// núcleo (Fase 3 — aditivo; **não** altera o comportamento de runtime
+/// do backend: as conversões existentes seguem sendo as únicas usadas
+/// no caminho de eventos).
+///
+/// Os identificadores físicos são os índices canônicos da Gamepad API
+/// do SDL3 (ADR 0005 §5). Bindings duplicados são rejeitados com
+/// [`CoreError::DuplicateBinding`] (política da Fase 3).
+pub fn sdl_gamepad_layout() -> Result<ControlLayout, CoreError> {
+    ControlLayout::identity_for_gamepad(GamepadBindings {
+        buttons: &SDL_BUTTON_BINDINGS,
+        axes: &SDL_AXIS_BINDINGS,
+        triggers: &SDL_TRIGGER_BINDINGS,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,5 +230,61 @@ mod tests {
         let left = axis_conversion(Axis::TriggerLeft, 100);
         let right = axis_conversion(Axis::TriggerRight, 100);
         assert_ne!(left, right);
+    }
+
+    #[test]
+    fn sdl_layout_matches_existing_conversions() {
+        // Garanteria da Fase 3: a tabela do layout canônico coincide com
+        // as funções de conversão existentes (sem duplicar regras — as
+        // regras continuam em button_id/axis_conversion; a tabela é
+        // dados fixados por este teste).
+        use crate::core::control::PhysicalSource;
+
+        let layout = sdl_gamepad_layout().expect("layout canônico válido");
+
+        // Botões: a tabela coincide com button_id.
+        let button_cases: &[(LogicalButton, Button)] = &[
+            (LogicalButton::South, Button::South),
+            (LogicalButton::East, Button::East),
+            (LogicalButton::Guide, Button::Guide),
+            (LogicalButton::DpadUp, Button::DPadUp),
+            (LogicalButton::Misc6, Button::Misc6),
+        ];
+        for &(logical, sdl_button) in button_cases {
+            let binding = layout.button(logical).expect("botão presente no layout");
+            assert_eq!(binding.source, button_id(sdl_button));
+        }
+
+        // Sticks: a tabela coincide com axis_conversion.
+        let stick_cases: &[(LogicalAxis, Axis)] = &[
+            (LogicalAxis::LeftStickX, Axis::LeftX),
+            (LogicalAxis::LeftStickY, Axis::LeftY),
+            (LogicalAxis::RightStickX, Axis::RightX),
+            (LogicalAxis::RightStickY, Axis::RightY),
+        ];
+        for &(logical, sdl_axis) in stick_cases {
+            let binding = layout.axis(logical).expect("eixo presente no layout");
+            match axis_conversion(sdl_axis, 0) {
+                Some(AxisConversion::Axis { axis, .. }) => {
+                    assert_eq!(binding.source, PhysicalSource::Axis(axis));
+                }
+                other => panic!("{sdl_axis:?} deveria ser stick, veio {other:?}"),
+            }
+        }
+
+        // Gatilhos: a tabela coincide com axis_conversion.
+        let trigger_cases: &[(LogicalTrigger, Axis)] = &[
+            (LogicalTrigger::Left, Axis::TriggerLeft),
+            (LogicalTrigger::Right, Axis::TriggerRight),
+        ];
+        for &(logical, sdl_axis) in trigger_cases {
+            let binding = layout.trigger(logical).expect("gatilho presente no layout");
+            match axis_conversion(sdl_axis, 0) {
+                Some(AxisConversion::Trigger { trigger, .. }) => {
+                    assert_eq!(binding.source, PhysicalSource::Trigger(trigger));
+                }
+                other => panic!("{sdl_axis:?} deveria ser gatilho, veio {other:?}"),
+            }
+        }
     }
 }

@@ -3,12 +3,14 @@
 Gerenciamento de controles para jogos, inspirado no Steam Input, com
 integração futura ao Hydra Launcher.
 
-**Status: Fase 2 (estado e redução de eventos).** Este repositório contém
+**Status: Fase 3 (abstração de controles).** Este repositório contém
 tipos do núcleo, contratos (ports), o backend de **leitura real** via
 SDL3 (Gamepad API — detecção, identificação, botões, eixos, gatilhos e
-ciclo de vida), o **redutor de estado** (`DeviceState` → `StateDiff`,
-sem dependência de plataforma) e uma CLI de inspeção. Emulação real,
-remapeamento e integração com o Hydra Launcher chegam em fases
+ciclo de vida), o **redutor de estado** (`DeviceState` → `StateDiff`) e
+a **abstração lógica de controles** (`LogicalButton`/`LogicalAxis`/
+`LogicalTrigger`, `ControlLayout`, `translate` — sem dependência de
+plataforma), além de uma CLI de inspeção. Remapeamento completo,
+emulação real e integração com o Hydra Launcher chegam em fases
 posteriores.
 
 ## Build
@@ -60,7 +62,8 @@ Sem a feature `sdl`, a CLI usa o backend no-op (roda sem hardware/SDL).
 
 ## Estrutura
 
-- `src/core/` — tipos puros (dispositivos, eventos, estado, perfis).
+- `src/core/` — tipos puros (dispositivos, eventos, estado, controles
+  lógicos, perfis).
 - `src/ports/` — contratos: `DeviceSource`, `VirtualDeviceSink`,
   `Clock`, `ProfileStore`.
 - `src/backends/` — adaptadores: `null` (no-op), `sdl` (**leitura real
@@ -74,8 +77,9 @@ Sem a feature `sdl`, a CLI usa o backend no-op (roda sem hardware/SDL).
 
 Detalhes em [`docs/architecture.md`](docs/architecture.md) e nos ADRs
 [`0005`](docs/decisions/0005-sdl-reading-scope-and-contract.md) (leitura
-SDL) e [`0006`](docs/decisions/0006-device-state-and-diff.md) (estado e
-diff).
+SDL), [`0006`](docs/decisions/0006-device-state-and-diff.md) (estado e
+diff) e [`0007`](docs/decisions/0007-control-mapping-foundation.md)
+(controles lógicos).
 
 ## Licença
 
