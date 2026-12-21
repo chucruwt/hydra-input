@@ -1,5 +1,6 @@
 use thiserror::Error;
 
+use crate::core::control::{LogicalAxis, LogicalTrigger};
 use crate::core::device::DeviceId;
 use crate::core::input::{AxisId, TriggerId};
 
@@ -66,6 +67,38 @@ pub enum CoreError {
     InvalidBindingSource {
         /// Descrição da incompatibilidade.
         detail: String,
+    },
+
+    /// Valor de eixo **lógico** inválido: não finito (`NaN`/infinito) ou
+    /// fora de `[-1.0, 1.0]`. O estado lógico não é modificado. Variante
+    /// lógica da Fase 4 (ADR 0008), distinta da variante física
+    /// (`InvalidAxisValue`), que permanece intacta.
+    #[error(
+        "valor de eixo lógico inválido: dispositivo {device:?}, eixo {axis:?} recebeu {value} (esperado finito em [-1.0, 1.0])"
+    )]
+    InvalidLogicalAxisValue {
+        /// Dispositivo de origem do valor.
+        device: DeviceId,
+        /// Eixo lógico afetado.
+        axis: LogicalAxis,
+        /// Valor recebido.
+        value: f32,
+    },
+
+    /// Valor de gatilho **lógico** inválido: não finito (`NaN`/infinito)
+    /// ou fora de `[0.0, 1.0]`. O estado lógico não é modificado. Variante
+    /// lógica da Fase 4 (ADR 0008), distinta da variante física
+    /// (`InvalidTriggerValue`), que permanece intacta.
+    #[error(
+        "valor de gatilho lógico inválido: dispositivo {device:?}, gatilho {trigger:?} recebeu {value} (esperado finito em [0.0, 1.0])"
+    )]
+    InvalidLogicalTriggerValue {
+        /// Dispositivo de origem do valor.
+        device: DeviceId,
+        /// Gatilho lógico afetado.
+        trigger: LogicalTrigger,
+        /// Valor recebido.
+        value: f32,
     },
 }
 

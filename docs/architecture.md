@@ -10,25 +10,28 @@ um backend.
 ```
 fonte física (SDL3 na Fase 1; evdev em fase posterior)
    └─> InputEvent (com DeviceId e Timestamp)
-         └─> [núcleo] DeviceState::apply (redutor) → StateDiff
-              └─> [app] mapa DeviceId → DeviceState (roteamento/limpeza)
-                   └─> VirtualDeviceSink.apply  (futuro: uinput no Linux)
+         ├─> [núcleo] DeviceState::apply (redutor) → StateDiff (ramo físico)
+         └─> [núcleo] translate(evento, layout) → ControlChange
+               └─> LogicalState::apply → LogicalDiff (ramo lógico)
+[app] Pipeline coordena os dois ramos + LayoutRegistry por DeviceId
 ```
 
 Na Fase 1 a cadeia de **leitura** está preenchida via SDL3 (Gamepad
 API); na Fase 2, o **redutor de estado** (`DeviceState` + `StateDiff`);
-a de **emulação** (sink real) chega em fase posterior.
+na Fase 4, o **pipeline de estado lógico** (`Pipeline`) alimenta os
+ramos físico e lógico a partir do mesmo evento; a de **emulação** (sink
+real) chega em fase posterior.
 
 ## Módulos
 
 | Módulo | Responsabilidade | `unsafe` |
 |---|---|---|
-| `src/core/` | Tipos puros: `DeviceId`, `DeviceInfo`, `DeviceKind`, `InputEvent`, `Timestamp`, `DeviceState` (redutor), `StateDiff`, `Lifecycle`, controles lógicos (`LogicalButton`/`LogicalAxis`/`LogicalTrigger`, `ControlLayout`, `translate`), `Mapping`, `ConfigProfile`, erros | proibido (`forbid`) |
+| `src/core/` | Tipos puros: `DeviceId`, `DeviceInfo`, `DeviceKind`, `InputEvent`, `Timestamp`, `DeviceState` (redutor), `StateDiff`, `Lifecycle`, controles lógicos (`LogicalButton`/`LogicalAxis`/`LogicalTrigger`, `ControlLayout`, `translate`), `LogicalState`/`LogicalDiff` (Fase 4), `Mapping`, `ConfigProfile`, erros | proibido (`forbid`) |
 | `src/ports/` | Contratos: `DeviceSource`, `VirtualDeviceSink`, `Clock`, `ProfileStore`; tipos `VirtualDeviceSpec`, `VirtualHandle` | proibido (`forbid`) |
 | `src/backends/null/` | Backend no-op (testes, CLI sem hardware) | permitido |
 | `src/backends/sdl/` | **Leitura real via SDL3** (Fase 1): `SdlSource` + mapping + registry; gated por feature `sdl` | permitido |
-| `src/backends/linux/` | Stub gated por feature `linux` + target Linux (real na Fase 4) | permitido |
-| `src/app/` | Montagem de backends (`build_source`); associação `DeviceId` ↔ `VirtualHandle`; mapa `DeviceId` → `DeviceState` com roteamento de eventos (`states`) | permitido |
+| `src/backends/linux/` | Stub gated por feature `linux` + target Linux (real em fase posterior) | permitido |
+| `src/app/` | Montagem de backends (`build_source`); associação `DeviceId` ↔ `VirtualHandle`; mapa `DeviceId` → `DeviceState` (`states`); estados lógicos (`logical`), registro de layouts (`layouts`) e o **pipeline** que coordena os dois ramos (`pipeline`) | permitido |
 | `src/cli/` | Comandos `list`/`monitor` (genéricos sobre `DeviceSource`) | permitido |
 
 `#![forbid(unsafe_code)]` vale para `core/` e `ports/` (atributo interno
@@ -123,6 +126,38 @@ Semântica completa em
   redutor); `DeviceState` da Fase 2 inalterado.
 - Adaptador SDL: `sdl_gamepad_layout()` aditivo; conversões de runtime
   existentes intactas, correspondência fixada por teste.
+
+## Pipeline de estado lógico (Fase 4)
+
+Semântica completa em
+`docs/decisions/0008-logical-state-pipeline.md`:
+
+- O **mesmo `InputEvent`** alimenta dois ramos independentes e puros: o
+  físico (`DeviceState::apply` → `StateDiff`) e o lógico
+  (`translate` → `ControlChange` → `LogicalState`). Não há conversão
+  `StateDiff → ControlChange` (não se reconstruem eventos).
+- `LogicalState` é **independente** de `DeviceState` (abordagem B1):
+  vocabulário lógico próprio, mesma disciplina de transição real,
+  validação pré-mutação e comparação exata (`same_value` compartilhado).
+- **Atomicidade transacional por ordem**: para eventos de entrada, a
+  pré-validação lógica (`LogicalState::validate`, pura) acontece **antes
+  de qualquer mutação**; como `validate ⇒ apply` e o `ControlChange` não
+  muda no processo, nenhum ramo fica parcialmente atualizado quando um
+  ramo rejeita. Sem cópias/rollback.
+- Erros lógicos `InvalidLogicalAxisValue`/`InvalidLogicalTriggerValue`
+  (aditivos); variantes físicas intactas.
+- `ControlLayout` ganha **índices reversos** (fonte física → controle
+  lógico) para `translate` O(log n); assinatura pública inalterada.
+- `app::pipeline::Pipeline` coordena `DeviceStates` + `LogicalStates` +
+  `LayoutRegistry` por `DeviceId`; `set_layout` troca o layout e reseta o
+  estado lógico (reporta liberações) sem tocar o físico.
+- Ciclo de vida: `Connected` reseta os dois ramos (não associa layout no
+  Pipeline); `Disconnected`/`Lost` removem estado físico, lógico e
+  layout; `Snapshot` atualiza só o físico (ressincronização lógica é fase
+  futura).
+- Ausência de layout é **no-op lógico** (físico continua); sem fallback
+  implícito por `DeviceKind`.
+- CLI: `monitor --logical` (combinável com `--state`).
 
 ## Quando separar em crates
 

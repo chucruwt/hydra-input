@@ -13,7 +13,8 @@ físico algum:
    `SDL_AttachVirtualJoystick` — sem hardware físico. Gated pela
    feature `sdl-tests` (= `sdl` + `sdl3/test-mode`).
 4. **Stubs gateados.** O backend `linux` continua stub (compila com a
-   feature `linux`, não é exercitado em runtime — real na Fase 4).
+   feature `linux`, não é exercitado em runtime — real em fase
+   posterior).
 5. **Estado dos controles (Fase 2).** `tests/device_state.rs` valida o
    redutor (`DeviceState::apply`) e o roteador (`app::states::DeviceStates`)
    com eventos sintéticos e determinísticos: sequências, idempotência,
@@ -27,7 +28,18 @@ físico algum:
    hardware. A correspondência entre o layout canônico SDL e as
    conversões existentes é fixada por teste em `backends/sdl/mapping.rs`
    (feature `sdl`), sem alterar o runtime do backend.
-7. **Futuro (Fases 4+).** Testes de integração com loopback
+7. **Pipeline de estado lógico (Fase 4).** `tests/logical_state.rs`
+   valida o estado lógico (`LogicalState`/`LogicalDiff`): pressionar/
+   soltar, idempotência, `-0.0 ≡ 0.0`, valores inválidos, atomicidade
+   de unidade, equivalência `validate`↔`apply`, reset com liberações
+   determinísticas, integridade dos índices reversos e regressão da
+   tradução invertida. `tests/logical_pipeline.rs` valida o pipeline
+   (`Pipeline`): com/sem layout, atualização simultânea dos ramos,
+   isolamento multi-dispositivo, ciclo de vida, `Snapshot`, troca de
+   layout e — de forma crítica — a **atomicidade transacional** (evento
+   físico inválido e falha de validação lógica não modificam nenhum dos
+   estados). Sem hardware e sem backend.
+8. **Futuro (Fases 5+).** Testes de integração com loopback
    uinput↔evdev e `evemu`/`evtest`, gated pela feature `integration`
    (marcados para rodar sob demanda).
 
@@ -66,7 +78,8 @@ falham o CI normalmente.
   entre testes em paralelo.
 - O estado dos controles usa `BTreeSet`/`BTreeMap`: a mesma sequência
   de eventos produz sempre o mesmo estado e os mesmos diffs
-  (`tests/device_state.rs`).
+  (`tests/device_state.rs`). O estado lógico segue a mesma disciplina
+  (`tests/logical_state.rs`).
 
 ## O que NÃO é testado ainda (por decisão de escopo)
 
@@ -76,4 +89,6 @@ falham o CI normalmente.
 - Remapeamento completo, deadzones e curvas de resposta (fase posterior
   — a Fase 3 entrega apenas a abstração e a tradução de controles, ADR
   0007).
+- Ressincronização do estado lógico via `Snapshot` (a Fase 4 atualiza
+  apenas o ramo físico em `Snapshot` — ADR 0008).
 - Comportamento em Windows (decisão em aberto — ADR 0003).

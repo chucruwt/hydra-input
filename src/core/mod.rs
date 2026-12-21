@@ -10,6 +10,7 @@ pub mod device;
 pub mod error;
 pub mod event;
 pub mod input;
+pub mod logical;
 pub mod mapping;
 pub mod profile;
 pub mod state;

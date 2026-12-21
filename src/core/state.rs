@@ -370,7 +370,10 @@ fn validate_trigger_value(
 /// `-0.0 == 0.0` é `true` em Rust/IEEE-754, então os dois são tratados
 /// como equivalentes. Valores `NaN` nunca chegam aqui (rejeitados na
 /// validação) — o que evita o falso "mudou sempre".
-fn same_value(a: f32, b: f32) -> bool {
+///
+/// Compartilhada com o estado lógico da Fase 4 (`core::logical`) para
+/// garantir paridade de comparação (mesma regra, sem epsilon).
+pub(crate) fn same_value(a: f32, b: f32) -> bool {
     a == b
 }
 

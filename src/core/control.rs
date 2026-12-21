@@ -214,11 +214,25 @@ pub struct GamepadBindings<'a> {
 /// Value simples por dispositivo (decisão D2 da Fase 3): não há catálogo
 /// por vendor/product nesta fase. Containers ordenados (`BTreeMap`)
 /// garantem iteração e igualdade determinísticas.
+///
+/// A Fase 4 (ADR 0008) acrescenta **índices reversos** (fonte física →
+/// controle lógico), projetados **após** a validação de duplicações de
+/// [`from_bindings`](Self::from_bindings). Como essa validação já garante
+/// unicidade de fonte física por categoria, cada índice é uma projeção
+/// 1:1 do mapa lógico — nunca há colisão. Servem para tornar
+/// [`translate`](translate) O(log n) em vez de O(n), **sem alterar** sua
+/// assinatura pública nem seu comportamento.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ControlLayout {
     buttons: BTreeMap<LogicalButton, ButtonBinding>,
     axes: BTreeMap<LogicalAxis, AnalogBinding>,
     triggers: BTreeMap<LogicalTrigger, AnalogBinding>,
+    /// Botão físico → botão lógico (1:1; construído pós-validação).
+    button_index: BTreeMap<ButtonId, LogicalButton>,
+    /// Eixo físico → eixo lógico (1:1; construído pós-validação).
+    axis_index: BTreeMap<AxisId, LogicalAxis>,
+    /// Gatilho físico → gatilho lógico (1:1; construído pós-validação).
+    trigger_index: BTreeMap<TriggerId, LogicalTrigger>,
 }
 
 impl ControlLayout {
@@ -355,10 +369,38 @@ impl ControlLayout {
             }
         }
 
+        // Índices reversos (Fase 4): projeções 1:1 construídas APÓS as
+        // validações acima. A unicidade de fonte física por categoria já
+        // foi provada, logo as chaves dos índices nunca colidem. Os ramos
+        // `None` dos `filter_map` são inalcançáveis (a validação já
+        // rejeitou fontes de categoria errada); usam `filter_map` para não
+        // panicar mesmo que o invariante fosse violado.
+        let button_index: BTreeMap<ButtonId, LogicalButton> = map_buttons
+            .iter()
+            .map(|(&logical, binding)| (binding.source, logical))
+            .collect();
+        let axis_index: BTreeMap<AxisId, LogicalAxis> = map_axes
+            .iter()
+            .filter_map(|(&logical, binding)| match binding.source {
+                PhysicalSource::Axis(axis) => Some((axis, logical)),
+                PhysicalSource::Trigger(_) => None, // impossível: validado acima
+            })
+            .collect();
+        let trigger_index: BTreeMap<TriggerId, LogicalTrigger> = map_triggers
+            .iter()
+            .filter_map(|(&logical, binding)| match binding.source {
+                PhysicalSource::Trigger(trigger) => Some((trigger, logical)),
+                PhysicalSource::Axis(_) => None, // impossível: validado acima
+            })
+            .collect();
+
         Ok(Self {
             buttons: map_buttons,
             axes: map_axes,
             triggers: map_triggers,
+            button_index,
+            axis_index,
+            trigger_index,
         })
     }
 
@@ -423,34 +465,42 @@ pub enum ControlChange {
 /// A correspondência é por categoria: eventos `Axis` só casam com
 /// bindings de eixo (fonte `Axis`); eventos `Trigger` só casam com
 /// bindings de gatilho (fonte `Trigger`).
+///
+/// Desde a Fase 4 (ADR 0008) a busca usa os **índices reversos** do
+/// layout (O(log n)) em vez de varredura linear; o comportamento é
+/// idêntico ao da Fase 3 (fixado por teste). A assinatura pública não
+/// mudou.
 pub fn translate(event: &InputEvent, layout: &ControlLayout) -> Option<ControlChange> {
     match event {
         InputEvent::Button {
             button, pressed, ..
         } => layout
-            .buttons
-            .iter()
-            .find(|(_, binding)| binding.source == *button)
-            .map(|(&logical, _)| ControlChange::Button {
+            .button_index
+            .get(button)
+            .map(|&logical| ControlChange::Button {
                 logical,
                 pressed: *pressed,
             }),
-        InputEvent::Axis { axis, value, .. } => layout
-            .axes
-            .iter()
-            .find(|(_, binding)| binding.source == PhysicalSource::Axis(*axis))
-            .map(|(&logical, binding)| ControlChange::Axis {
-                logical,
-                value: binding.transform.apply(*value),
-            }),
-        InputEvent::Trigger { trigger, value, .. } => layout
-            .triggers
-            .iter()
-            .find(|(_, binding)| binding.source == PhysicalSource::Trigger(*trigger))
-            .map(|(&logical, binding)| ControlChange::Trigger {
-                logical,
-                value: binding.transform.apply(*value),
-            }),
+        InputEvent::Axis { axis, value, .. } => {
+            let logical = layout.axis_index.get(axis).copied()?;
+            layout
+                .axes
+                .get(&logical)
+                .map(|binding| ControlChange::Axis {
+                    logical,
+                    value: binding.transform.apply(*value),
+                })
+        }
+        InputEvent::Trigger { trigger, value, .. } => {
+            let logical = layout.trigger_index.get(trigger).copied()?;
+            layout
+                .triggers
+                .get(&logical)
+                .map(|binding| ControlChange::Trigger {
+                    logical,
+                    value: binding.transform.apply(*value),
+                })
+        }
         InputEvent::Connected { .. }
         | InputEvent::Disconnected { .. }
         | InputEvent::Lost { .. }
