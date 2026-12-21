@@ -1,96 +1,161 @@
-# Hydra Input
+<div align="center">
 
-Gerenciamento de controles para jogos, inspirado no Steam Input, com
-integração futura ao Hydra Launcher.
+# 🐍 Hydra Input 🎮
 
-**Status: Fase 4 (pipeline de estado lógico).** Este repositório contém
-tipos do núcleo, contratos (ports), o backend de **leitura real** via
-SDL3 (Gamepad API — detecção, identificação, botões, eixos, gatilhos e
-ciclo de vida), o **redutor de estado** (`DeviceState` → `StateDiff`),
-a **abstração lógica de controles** (`LogicalButton`/`LogicalAxis`/
-`LogicalTrigger`, `ControlLayout`, `translate`) e o **pipeline** que
-alimenta o ramo físico e o ramo lógico a partir do mesmo evento
-(`Pipeline`, com atomicidade transacional), além de uma CLI de
-inspeção. Remapeamento completo, emulação real e integração com o Hydra
-Launcher chegam em fases posteriores.
+**Gerenciamento de controles para jogos, inspirado no Steam Input**<br>
+Escrito em Rust 🦀, com integração futura ao Hydra Launcher.
 
-## Build
+[![CI](https://github.com/chucruwt/hydra-input/actions/workflows/ci.yml/badge.svg)](https://github.com/chucruwt/hydra-input/actions/workflows/ci.yml)
+![Rust](https://img.shields.io/badge/rust-1.85%2B-orange?logo=rust)
+![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT%20OR%20Apache--2.0-blue)
+![Status](https://img.shields.io/badge/status-Fase%204-yellow)
 
-O build padrão é mínimo — nenhuma dependência de plataforma é ativada
-automaticamente:
+[Recursos](#-recursos) • [Começando](#-começando) • [CLI](#️-cli) • [Arquitetura](#️-arquitetura) • [Testes](#-testes) • [Roadmap](#️-roadmap)
 
-```sh
-cargo build                          # build mínimo (default)
-cargo build --no-default-features    # idem, explícito
-cargo build --features sdl           # leitura real via SDL3 (requer libs SDL3 do sistema)
-cargo build --features linux         # somente Linux (evdev + uinput; stub até fase posterior)
-```
+</div>
 
-A feature `linux` só funciona em Linux. Fora do Linux, o build falha
-com uma mensagem explícita (ver `build.rs`).
+---
 
-### Dependências de sistema (Linux/Debian)
+> [!WARNING]
+> 🚧 **Projeto em desenvolvimento inicial.** Hoje o Hydra Input **lê e inspeciona** controles. Ele ainda **não remapeia nem emula** dispositivos.
 
-Para a feature `sdl`:
+## ✨ Recursos
 
-```sh
-sudo apt-get install -y libsdl3-dev pkg-config
-```
+| | Recurso | Descrição |
+|---|---|---|
+| 🔌 | **Leitura real via SDL3** | Detecção, identificação, botões, sticks, gatilhos e ciclo de vida pela Gamepad API |
+| 🧠 | **Redutor de estado** | `DeviceState` → `StateDiff`, reportando só mudanças reais |
+| 🎯 | **Controles lógicos** | `South`, `LeftStickX`, gatilhos etc., independentes dos índices físicos |
+| 🔀 | **Pipeline duplo** | Estados físico e lógico a partir do mesmo evento, com atomicidade transacional |
+| 👥 | **Vários controles** | Estado isolado por dispositivo |
+| 🖥️ | **CLI de inspeção** | Liste e monitore controles pelo terminal |
+| 🧪 | **Testes sem hardware** | Joystick virtual do SDL3, sem precisar de controle físico |
 
-## Testes
+## 🚀 Começando
 
-```sh
-cargo test                                  # suite completa (sem hardware)
-cargo test --features sdl-tests -- --nocapture   # testes SDL com joystick virtual
-```
+### 📋 Pré-requisitos
 
-Os testes SDL usam o **joystick virtual do SDL3** (sem hardware
-físico). Se a init do SDL falhar, o teste se auto-relata com
-`SDL-TEST: SKIPPED — {motivo}` (skip explícito, nunca silencioso); o CI
-exige execução real (`SDL-TEST: RUN`). Ver [`docs/testing.md`](docs/testing.md).
+- 🦀 [Rust](https://rustup.rs/) via `rustup` (a toolchain **1.100.1** é fixada em `rust-toolchain.toml`)
+- 🎮 Para a leitura real: bibliotecas **SDL3** do sistema
 
-## CLI
+No Debian 13 (o ambiente usado no CI):
 
 ```sh
-cargo run --features sdl -- list              # lista dispositivos detectados
-cargo run --features sdl -- monitor           # monitora continuamente (Ctrl-C para sair)
-cargo run --features sdl -- monitor --once    # drena os eventos pendentes uma vez
-cargo run --features sdl -- monitor --duration 10   # monitora por 10 segundos
-cargo run --features sdl -- monitor --state   # imprime transições de estado físico (redutor do núcleo)
-cargo run --features sdl -- monitor --logical # imprime mudanças do estado lógico traduzido (Fase 4)
-cargo run --features sdl -- monitor --state --logical   # combina os dois
+sudo apt-get install -y build-essential libsdl3-dev pkg-config
 ```
 
-Sem a feature `sdl`, a CLI usa o backend no-op (roda sem hardware/SDL).
+### 📦 Instalação
 
-## Estrutura
+```sh
+git clone https://github.com/chucruwt/hydra-input.git
+cd hydra-input
+cargo build --features sdl
+```
 
-- `src/core/` — tipos puros (dispositivos, eventos, estado físico e
-  físico/lógico, controles lógicos, perfis).
-- `src/ports/` — contratos: `DeviceSource`, `VirtualDeviceSink`,
-  `Clock`, `ProfileStore`.
-- `src/backends/` — adaptadores: `null` (no-op), `sdl` (**leitura real
-  via SDL3**, gated por feature), `linux` (stub, gated por
-  feature/plataforma).
-- `src/app/` — montagem de backends (`build_source`), associação
-  `DeviceId` ↔ `VirtualHandle` com política de limpeza pós-desconexão,
-  estados físico (`states`) e lógico (`logical`), registro de layouts
-  (`layouts`) e o **pipeline** que coordena os dois ramos
-  (`pipeline`).
-- `src/cli/` — comandos `list` e `monitor` (genéricos sobre
-  `DeviceSource`).
+Conecte um controle e rode:
 
-Detalhes em [`docs/architecture.md`](docs/architecture.md) e nos ADRs
-[`0005`](docs/decisions/0005-sdl-reading-scope-and-contract.md) (leitura
-SDL), [`0006`](docs/decisions/0006-device-state-and-diff.md) (estado e
-diff), [`0007`](docs/decisions/0007-control-mapping-foundation.md)
-(controles lógicos) e
-[`0008`](docs/decisions/0008-logical-state-pipeline.md) (pipeline de
-estado lógico).
+```sh
+cargo run --features sdl -- list
+```
 
-## Licença
+### 🧩 Features
 
-Dual: MIT ou Apache-2.0, à escolha do usuário.
+| Feature | O que ativa | Plataforma |
+|---|---|---|
+| *(padrão)* | Núcleo, contratos, backend no-op e CLI | Todas |
+| `sdl` | Leitura real via SDL3 | Requer SDL3 |
+| `sdl-tests` | Testes com joystick virtual | Requer SDL3 |
+| `linux` | Dependências `evdev`/`input-linux` (backend ainda é um *stub*) | 🐧 Somente Linux |
+| `integration` | Reservada para testes com dispositivos reais | Ainda sem uso |
 
-- [LICENSE-MIT](LICENSE-MIT)
-- [LICENSE-APACHE](LICENSE-APACHE)
+> [!NOTE]
+> Sem a feature `sdl`, a CLI usa o backend no-op: ela roda, mas não detecta nenhum controle.
+
+## 🕹️ CLI
+
+| Comando | O que faz |
+|---|---|
+| `list` | 📄 Lista os dispositivos detectados |
+| `monitor` | 👀 Monitora os eventos até `Ctrl-C` |
+| `monitor --once` | ⚡ Lê os eventos pendentes uma vez |
+| `monitor --duration 10` | ⏱️ Monitora por 10 segundos |
+| `monitor --state` | 🔧 Mostra transições do estado físico |
+| `monitor --logical` | 🎯 Mostra mudanças do estado lógico |
+
+As opções `--state` e `--logical` podem ser combinadas:
+
+```sh
+cargo run --features sdl -- monitor --state --logical
+```
+
+## 🏗️ Arquitetura
+
+Arquitetura hexagonal (*ports & adapters*): um **núcleo puro**, sem I/O nem código de plataforma, cercado por contratos e adaptadores.
+
+```mermaid
+flowchart LR
+    A[🎮 Controle] --> B[SDL3]
+    B --> C[InputEvent]
+    C --> D[DeviceState]
+    C --> E[translate + ControlLayout]
+    D --> F[StateDiff<br/>ramo físico]
+    E --> G[LogicalState]
+    G --> H[LogicalDiff<br/>ramo lógico]
+```
+
+```text
+src/
+├── 🧠 core/       tipos e regras puras (unsafe proibido)
+├── 🔗 ports/      contratos: DeviceSource, VirtualDeviceSink, Clock, ProfileStore
+├── 🔌 backends/   null, sdl (leitura real) e linux (stub)
+├── ⚙️ app/        estados, layouts e pipeline
+└── 🖥️ cli/        comandos list e monitor
+```
+
+📚 Saiba mais em [`docs/architecture.md`](docs/architecture.md) e nas [decisões de arquitetura (ADRs)](docs/decisions).
+
+## 🧪 Testes
+
+```sh
+cargo test                                        # suíte sem hardware
+cargo test --features sdl-tests -- --nocapture    # SDL com joystick virtual
+```
+
+Se o SDL não inicializar, o teste avisa com `SDL-TEST: SKIPPED — {motivo}`. No CI, a execução real (`SDL-TEST: RUN`) é obrigatória. Detalhes em [`docs/testing.md`](docs/testing.md).
+
+## 🗺️ Roadmap
+
+- [x] 🧱 Fundação: tipos do núcleo e contratos
+- [x] 🔌 Fase 1: leitura via SDL3
+- [x] 🧠 Fase 2: estado físico e diffs
+- [x] 🎯 Fase 3: abstração de controles
+- [x] 🔀 Fase 4: pipeline de estado lógico
+- [ ] 💾 Perfis por jogo e layouts personalizados
+- [ ] 🔁 Remapeamento, *deadzones* e curvas de resposta
+- [ ] 👻 Emulação via `uinput` no Linux
+- [ ] 🐉 Fase 7: integração com o Hydra Launcher
+- [ ] 🪟 Emulação no Windows ([em aberto](docs/decisions/0003-windows-emulation-open.md))
+
+## 🤝 Contribuindo
+
+Contribuições são bem-vindas! Antes de abrir um *pull request*, rode:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+💡 Mudanças nos contratos (`ports`) precisam de um ADR e de testes de contrato. `core/` e `ports/` não podem depender de crates de backend.
+
+## 📄 Licença
+
+Licença dupla, à sua escolha: [MIT](LICENSE-MIT) ou [Apache 2.0](LICENSE-APACHE).
+
+---
+
+<div align="center">
+
+Feito com 🦀 e ☕ para quem gosta de jogar do seu jeito 🎮
+
+</div>
